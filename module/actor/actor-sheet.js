@@ -1,4 +1,3 @@
-import "../external/dragula.min.js";
 
 /**
  * Extend the basic ActorSheet with some very simple modifications
@@ -90,12 +89,12 @@ export class MausritterActorSheet extends ActorSheet {
         }
       }
 
-      if(item.size == undefined){
+      if (item.size == undefined) {
         item.size = {
-          "width" : 1,
-          "height" : 1,
-          "x" : "9em",
-          "y" : "9em"
+          "width": 1,
+          "height": 1,
+          "x": "9em",
+          "y": "9em"
         }
       }
       item.size.x = (item.size.width * 8 + item.size.width) + "em";
@@ -126,7 +125,35 @@ export class MausritterActorSheet extends ActorSheet {
     });
 
     // Add Inventory Item
-    html.find('.item-create').click(this._onItemCreate.bind(this));
+    html.find('.item-create').click(ev => {
+
+      let creatableItems = ['item', 'weapon', 'spell', 'armor', 'condition'];
+      let selectList = "";
+
+      creatableItems.forEach(type => selectList += "<option value='" + type + "'>" + type + "</option>")
+
+      //Select the stat of the roll.
+      let t = new Dialog({
+        title: "Select Stat",
+        content: "<h2> Item Type </h2> <select style='margin-bottom:10px;'name='type' id='type'> " + selectList + "</select> <br/>",
+        buttons: {
+          roll: {
+            icon: '<i class="fas fa-check"></i>',
+            label: "Create",
+            callback: (html) => this._onItemCreate(ev, html.find('[id=\"type\"]')[0].value)
+          },
+          cancel: {
+            icon: '<i class="fas fa-times"></i>',
+            label: "Cancel",
+            callback: () => { }
+          }
+        },
+        default: "roll",
+        close: () => { }
+      });
+      t.render(true);
+    });
+
 
     // Update Inventory Item
     html.find('.item-edit').click(ev => {
@@ -166,7 +193,7 @@ export class MausritterActorSheet extends ActorSheet {
       const input = $(ev.currentTarget);
 
       item[input[0].name] = input[0].value;
-      
+
       this.actor.updateEmbeddedEntity('OwnedItem', item);
     });
 
@@ -207,13 +234,23 @@ export class MausritterActorSheet extends ActorSheet {
 
     // Drag events for macros.
     if (this.actor.owner) {
-      let handler = ev => this._onDragStart(ev);
+      let handler = ev => this._onDragItemStart(ev);
+      let dragEnd = ev => this._onDragOver(ev);
 
       html.find('li.dropitem').each((i, li) => {
         if (li.classList.contains("inventory-header")) return;
         li.setAttribute("draggable", true);
         li.addEventListener("dragstart", handler, false);
       });
+
+      html.find('div.dropitem').each((i, div) => {
+        if (div.classList.contains("inventory-header")) return;
+        div.setAttribute("draggable", true);
+        div.addEventListener("dragstart", handler, false);
+        div.addEventListener("dragend", dragEnd, false);
+
+      });
+
 
       // Item Card handler
 
@@ -223,7 +260,7 @@ export class MausritterActorSheet extends ActorSheet {
         // let dragItem = document.querySelector("#" + container.dataset.itemId);
         var curIndex = 1; //The current zIndex
 
-        if(item.data.sheet == undefined){
+        if (item.data.sheet == undefined) {
           item.data.sheet = {
             "active": false,
             "currentX": 0,
@@ -237,78 +274,16 @@ export class MausritterActorSheet extends ActorSheet {
 
 
         setTranslate(item.data.sheet.currentX, item.data.sheet.currentY, dragItem, true);
-        dragItem.style.zIndex = item.data.sheet.currentX+500;
+        dragItem.style.zIndex = item.data.sheet.currentX + 500;
 
         this.actor.updateEmbeddedEntity('OwnedItem', item);
 
-        dragItem.addEventListener("mousedown", (e) => {
-          dragItem.style.zIndex = 800;
-
-          if (e.type === "touchstart") {
-            item.data.sheet.initialX = e.touches[0].clientX - item.data.sheet.xOffset;
-            item.data.sheet.initialY = e.touches[0].clientY - item.data.sheet.yOffset;
-          } else {
-            item.data.sheet.initialX = e.clientX - item.data.sheet.xOffset;
-            item.data.sheet.initialY = e.clientY - item.data.sheet.yOffset;
-          }
-
-          if (e.target === dragItem) {
-            item.data.sheet.active = true;
-          }
-        }, false);
-
-        dragItem.addEventListener("mouseup", (e) => {
-          item.data.sheet.initialX = item.data.sheet.currentX;
-          item.data.sheet.initialY = item.data.sheet.currentY;
-          setTranslate(item.data.sheet.initialX, item.data.sheet.initialY, dragItem, true);
-
-          item.data.sheet.active = false;
-
-
-          this.actor.updateEmbeddedEntity('OwnedItem', item);
-          dragItem.parentElement.style.zIndex = item.data.sheet.currentX+500;
-        }, false);
-
-        dragItem.addEventListener("mouseleave", (e) => {
-          item.data.sheet.initialX = item.data.sheet.currentX;
-          item.data.sheet.initialY = item.data.sheet.currentY;
-          setTranslate(item.data.sheet.initialX, item.data.sheet.initialY, dragItem, true);
-
-          item.data.sheet.active = false;
-
-
-          this.actor.updateEmbeddedEntity('OwnedItem', item);
-          dragItem.parentElement.style.zIndex = item.data.sheet.currentX+500;
-        }, false);
-
-
-
-        dragItem.addEventListener("mousemove", (e) => {
-          if (item.data.sheet.active) {
-
-            e.preventDefault();
-
-            if (e.type === "touchmove") {
-              item.data.sheet.currentX = e.touches[0].clientX - item.data.sheet.initialX;
-              item.data.sheet.currentY = e.touches[0].clientY - item.data.sheet.initialY;
-            } else {
-              item.data.sheet.currentX = e.clientX - item.data.sheet.initialX;
-              item.data.sheet.currentY = e.clientY - item.data.sheet.initialY;
-            }
-
-            item.data.sheet.xOffset = item.data.sheet.currentX;
-            item.data.sheet.yOffset = item.data.sheet.currentY;
-
-            setTranslate(item.data.sheet.currentX, item.data.sheet.currentY, dragItem);
-          }
-        }, false);
-
         function setTranslate(xPos, yPos, el, round = false) {
-          
+
           if (round) {
             let roundScale = 5;
-            xPos = Math.round(xPos / roundScale) * roundScale;
-            yPos = Math.round(yPos / roundScale) * roundScale;
+            xPos = Math.round(xPos / roundScale) * roundScale;// - (item.data.size.width - 1) * 4;
+            yPos = Math.round(yPos / roundScale) * roundScale;// - (item.data.size.height - 1) * 4;
           }
           el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
         }
@@ -325,11 +300,13 @@ export class MausritterActorSheet extends ActorSheet {
    * @param {Event} event   The originating click event
    * @private
    */
-  _onItemCreate(event) {
+  _onItemCreate(event, type) {
+
+    console.log(type);
     event.preventDefault();
     const header = event.currentTarget;
     // Get the type of item to create.
-    const type = header.dataset.type;
+    //const type = header.dataset.type;
     // Grab any data associated with this control.
     const data = duplicate(header.dataset);
     // Initialize a default name.
@@ -406,6 +383,131 @@ export class MausritterActorSheet extends ActorSheet {
     });
   }
 
+  //The onDragItemStart event can be subverted to let you package additional data what you're dragging
+  _onDragItemStart(event) {
+    let itemId = event.currentTarget.getAttribute("data-item-id");
+    const clickedItem = duplicate(
+      this.actor.getEmbeddedEntity("OwnedItem", itemId)
+    );
+
+    let width = $('#'+itemId).outerWidth();
+    let height = $('#'+itemId).outerHeight();
+    var x = event.pageX - $('#'+itemId).offset().left - width/2;
+    var y = event.pageY - $('#'+itemId).offset().top - height/2;
+
+    let i = $('#'+itemId);
+
+    // i.fadeOut(150);
+
+    // setTimeout(function(){
+    //   $('#'+itemId)[0].style.visibility = "hidden";
+    // }, 1);
+    // console.log(event);
+
+    clickedItem.data.stored = "";
+    const item = clickedItem;
+    event.dataTransfer.setData(
+      "text/plain",
+      JSON.stringify({
+        type: "Item",
+        sheetTab: this.actor.data.flags["_sheetTab"],
+        actorId: this.actor.id,
+        itemId: itemId,
+        offset: {
+          x:x,
+          y:y
+        },
+        data: item,
+        root: event.currentTarget.getAttribute("root"),
+      })
+    );
+  }
+
+  //Call this when an item is dropped.
+  _onDragOver(event) {
+    // let itemId = event.currentTarget.getAttribute("data-item-id");
+
+    // if(!itemId)
+    //   return;
+
+    // let item = $('#'+itemId);
+
+    // if(item == null)
+    //   return;
+
+    // item.fadeIn(150);
+    // setTimeout(function(){
+    //   item.style.visibility = "visible";
+    // }, 100);
+  }
+
+  /**
+   * Handle dropping of an item reference or item data onto an Actor Sheet
+   * @param {DragEvent} event     The concluding DragEvent which contains drop data
+   * @param {Object} data         The data transfer extracted from the event
+   * @return {Object}             A data object which describes the result of the drop
+   * @private
+   */
+  async _onDropItem(event, data) {
+    if (!this.actor.owner) return false;
+    const item = await Item.fromDropData(data);
+    const itemData = duplicate(item.data);
+
+    // Handle item sorting within the same Actor
+    const actor = this.actor;
+    
+    let width = $('#drag-area-' + actor._id).outerWidth();
+    let height = $('#drag-area-' + actor._id).outerHeight();
+    
+    var x = event.pageX - $('#drag-area-' + actor._id).offset().left - width / 2;
+    var y = event.pageY - $('#drag-area-' + actor._id).offset().top - height / 2;
+
+    if (Math.abs(x) > Math.abs(width / 2) || Math.abs(y) > Math.abs(height / 2)) {
+      x = 0;
+      y = 0;
+    }
+
+    let sameActor = (data.actorId === actor._id) || (actor.isToken && (data.tokenId === actor.token.id));
+    if (sameActor && !(event.ctrlKey)) {
+      let i = duplicate(actor.getEmbeddedEntity("OwnedItem", data.itemId))
+      i.data.sheet = {
+        currentX: x - data.offset.x,
+        currentY: y - data.offset.y,
+        initialX: x - data.offset.x,
+        initialY: y - data.offset.y,
+        xOffset: x - data.offset.x,
+        yOffset: y - data.offset.y
+      };
+      actor.updateEmbeddedEntity('OwnedItem', i);
+      return;
+      //return this._onSortItem(event, itemData);
+    }
+
+    if (data.actorId &&  !(event.ctrlKey)) {
+      let oldActor = game.actors.get(data.actorId);
+      console.log(oldActor);
+      oldActor.deleteOwnedItem(data.itemId);
+      console.log("This is the player");
+    }
+
+    if(!data.offset){
+      data.offset = {
+        x:0,
+        y:0
+      };
+    }
+    itemData.data.sheet = {
+      currentX: x - data.offset.x,
+      currentY: y - data.offset.y,
+      initialX: x - data.offset.x,
+      initialY: y - data.offset.y,
+      xOffset: x - data.offset.x,
+      yOffset: y - data.offset.y
+    };
+
+    // Create the owned item
+    return this._onDropItemCreate(itemData);
+  }
 
 
 }
